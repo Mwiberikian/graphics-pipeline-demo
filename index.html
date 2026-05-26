@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Graphics Pipeline Demo</title>
+  <style>
+    /* ─── Reset & base ─── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0b0e17;
+      --panel:   #111827;
+      --border:  #1f2d45;
+      --accent:  #3b82f6;
+      --accent2: #a78bfa;
+      --green:   #34d399;
+      --amber:   #fbbf24;
+      --red:     #f87171;
+      --text:    #e2e8f0;
+      --muted:   #64748b;
+      --tag-app: #1d4ed8;
+      --tag-geo: #065f46;
+      --tag-ras: #7c2d12;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      grid-template-columns: 1fr;
+    }
+
+    /* ─── Header ─── */
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .75rem;
+    }
+    header h1 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      letter-spacing: .02em;
+    }
+    header h1 span { color: var(--accent); }
+
+    .stage-legend {
+      display: flex;
+      gap: .75rem;
+      flex-wrap: wrap;
+    }
+    .stage-pill {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: .25rem .65rem;
+      border-radius: 20px;
+    }
+    .pill-app { background: var(--tag-app); color: #93c5fd; }
+    .pill-geo { background: var(--tag-geo); color: #6ee7b7; }
+    .pill-ras { background: var(--tag-ras); color: #fca5a5; }
+
+    /* ─── Main layout ─── */
+    main {
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      gap: 0;
+      overflow: hidden;
+    }
+
+    /* ─── Canvas area ─── */
+    #canvas-wrap {
+      position: relative;
+      background: #07090f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      image-rendering: pixelated;
+    }
+
+    /* ─── Sidebar ─── */
+    aside {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 1rem;
+      gap: 1.2rem;
+    }
+
+    aside h2 {
+      font-size: .8rem;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: .5rem;
+    }
+
+    /* Controls */
+    .ctrl-group { display: flex; flex-direction: column; gap: .75rem; }
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+    }
+    .ctrl-row label {
+      font-size: .8rem;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .ctrl-row input[type=range] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+    .ctrl-row span {
+      font-size: .8rem;
+      min-width: 2.5rem;
+      text-align: right;
+      color: var(--text);
+    }
+    .ctrl-row input[type=checkbox] {
+      accent-color: var(--accent2);
+      width: 15px; height: 15px;
+      cursor: pointer;
+    }
+
+    /* Pipeline stage info */
+    .stage-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .75rem;
+      font-size: .78rem;
+      line-height: 1.5;
+    }
+    .stage-card .stage-head {
+      font-weight: 700;
+      font-size: .75rem;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+      margin-bottom: .4rem;
+    }
+    .stage-card p { color: #94a3b8; }
+
+    .card-app { border-color: #1d4ed8; }
+    .card-app .stage-head { color: #60a5fa; }
+    .card-geo { border-color: #065f46; }
+    .card-geo .stage-head { color: #6ee7b7; }
+    .card-ras { border-color: #7c2d12; }
+    .card-ras .stage-head { color: #fca5a5; }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .5rem;
+    }
+    .stat-box {
+      background: #0d1120;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .5rem .65rem;
+    }
+    .stat-box .stat-label {
+      font-size: .68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    .stat-box .stat-val {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-top: .15rem;
+    }
+
+    /* ─── Footer ─── */
+    footer {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: .45rem 1.5rem;
+      font-size: .7rem;
+      color: var(--muted);
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+    footer strong { color: var(--text); }
+
+    /* Responsive: collapse sidebar on narrow screens */
+    @media (max-width: 640px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+      aside { border-left: none; border-top: 1px solid var(--border); max-height: 42vh; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════════
+     HEADER
+════════════════════════════════════════════════════════════ -->
+<header>
+  <h1>HTML5 Canvas — <span>Graphics Pipeline</span> Demo</h1>
+  <div class="stage-legend">
+    <span class="stage-pill pill-app">Application</span>
+    <span class="stage-pill pill-geo">Geometry</span>
+    <span class="stage-pill pill-ras">Rasterization</span>
+  </div>
+</header>
+
+<!-- ════════════════════════════════════════════════════════════
+     MAIN
+════════════════════════════════════════════════════════════ -->
+<main>
+  <!-- Canvas -->
+  <div id="canvas-wrap">
+    <canvas id="c" width="720" height="520"></canvas>
+  </div>
+
+  <!-- Sidebar -->
+  <aside>
+
+    <!-- Controls -->
+    <section>
+      <h2>Controls</h2>
+      <div class="ctrl-group">
+
+        <div class="ctrl-row">
+          <label>Rotation ⟳</label>
+          <input id="sl-rot" type="range" min="0" max="360" value="0">
+          <span id="lbl-rot">0°</span>
+        </div>
+
+        <div class="ctrl-row">
+          <label>Scale</label>
+          <input id="sl-scale" type="range" min="40" max="160" value="100">
+          <span id="lbl-scale">1.0</span>
+        </div>
+
+        <div class="ctrl-row">
+          <label>Translate X</label>
+          <input id="sl-tx" type="range" min="-200" max="200" value="0">
+          <span id="lbl-tx">0</span>
+        </div>
+
+        <div class="ctrl-row">
+          <label>Translate Y</label>
+          <input id="sl-ty" type="range" min="-150" max="150" value="0">
+          <span id="lbl-ty">0</span>
+        </div>
+
+        <div class="ctrl-row">
+          <label>Orbit speed</label>
+          <input id="sl-speed" type="range" min="0" max="300" value="80">
+          <span id="lbl-speed">80</span>
+        </div>
+
+        <div class="ctrl-row">
+          <label>Show wireframe</label>
+          <input id="cb-wire" type="checkbox">
+        </div>
+
+        <div class="ctrl-row">
+          <label>Show normals</label>
+          <input id="cb-normals" type="checkbox">
+        </div>
+
+        <div class="ctrl-row">
+          <label>Pixel grid (raster)</label>
+          <input id="cb-pixels" type="checkbox">
+        </div>
+
+        <div class="ctrl-row">
+          <label>Animate</label>
+          <input id="cb-anim" type="checkbox" checked>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Pipeline stage explanations -->
+    <section>
+      <h2>Pipeline Stages</h2>
+
+      <div class="stage-card card-app" style="margin-bottom:.6rem">
+        <div class="stage-head">① Application Stage</div>
+        <p>Runs on the CPU. Manages scene state: object transforms (position, rotation, scale), animation timing, input handling, and culling decisions. Outputs draw calls to the next stage.</p>
+      </div>
+
+      <div class="stage-card card-geo" style="margin-bottom:.6rem">
+        <div class="stage-head">② Geometry Stage</div>
+        <p>Transforms vertices from object space → world space → clip/screen space using matrix math. Handles perspective projection, clipping, and normal computation for lighting.</p>
+      </div>
+
+      <div class="stage-card card-ras">
+        <div class="stage-head">③ Rasterization Stage</div>
+        <p>Converts geometric primitives (triangles / paths) into discrete pixels. Applies fill colour, alpha blending, anti-aliasing, and per-pixel shading to produce the final image.</p>
+      </div>
+    </section>
+
+    <!-- Live stats -->
+    <section>
+      <h2>Frame Stats</h2>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">FPS</div>
+          <div class="stat-val" id="st-fps" style="color:var(--green)">60</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Vertices</div>
+          <div class="stat-val" id="st-verts" style="color:var(--accent)">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Primitives</div>
+          <div class="stat-val" id="st-prims" style="color:var(--accent2)">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Draw calls</div>
+          <div class="stat-val" id="st-draws" style="color:var(--amber)">0</div>
+        </div>
+      </div>
+    </section>
+
+  </aside>
+</main>
+
+<!-- ════════════════════════════════════════════════════════════
+     FOOTER
+════════════════════════════════════════════════════════════ -->
+<footer>
+  <span><strong>Objects:</strong> Solar system model (star + 3 planets) · Geometric prism · Fractal snowflake</span>
+  <span><strong>Stage tags:</strong> <span class="stage-pill pill-app" style="font-size:.65rem">APP</span> in JS
+        <span class="stage-pill pill-geo" style="font-size:.65rem">GEO</span> setTransform / matrix
+        <span class="stage-pill pill-ras" style="font-size:.65rem">RAS</span> fill/stroke calls</span>
+</footer>
+
+<!-- ════════════════════════════════════════════════════════════
+     JAVASCRIPT  —  GRAPHICS PIPELINE
+════════════════════════════════════════════════════════════ -->
+<script>
+"use strict";
+
+/* ================================================================
+   CANVAS SETUP
+================================================================ */
+const canvas = document.getElementById("c");
+const ctx    = canvas.getContext("2d");
+
+// Resolve canvas to fill its container
+function resize() {
+  const wrap = document.getElementById("canvas-wrap");
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  canvas.style.width  = w + "px";
+  canvas.style.height = h + "px";
+}
+window.addEventListener("resize", resize);
+resize();
+
+
+/* ================================================================
+   ① APPLICATION STAGE — scene data & animation state
+   (Runs every frame on the "CPU side" before drawing anything)
+================================================================ */
+
+// ── Control bindings ──────────────────────────────────────────
+const slRot    = document.getElementById("sl-rot");
+const slScale  = document.getElementById("sl-scale");
+const slTx     = document.getElementById("sl-tx");
+const slTy     = document.getElementById("sl-ty");
+const slSpeed  = document.getElementById("sl-speed");
+const cbWire   = document.getElementById("cb-wire");
+const cbNorm   = document.getElementById("cb-normals");
+const cbPixels = document.getElementById("cb-pixels");
+const cbAnim   = document.getElementById("cb-anim");
+
+const lblRot   = document.getElementById("lbl-rot");
+const lblScale = document.getElementById("lbl-scale");
+const lblTx    = document.getElementById("lbl-tx");
+const lblTy    = document.getElementById("lbl-ty");
+const lblSpeed = document.getElementById("lbl-speed");
+
+// Live-update labels
+slRot.oninput   = () => lblRot.textContent   = slRot.value + "°";
+slScale.oninput = () => lblScale.textContent = (slScale.value / 100).toFixed(2);
+slTx.oninput    = () => lblTx.textContent    = slTx.value;
+slTy.oninput    = () => lblTy.textContent    = slTy.value;
+slSpeed.oninput = () => lblSpeed.textContent = slSpeed.value;
+
+// ── Scene state ───────────────────────────────────────────────
+// [APPLICATION STAGE] Each object stores its world-space transform params.
+// These are updated every frame BEFORE any drawing occurs.
+let t = 0;          // global time accumulator (seconds)
+let lastTime = 0;
+let fpsSmooth = 60;
+let frameDrawCalls = 0, frameVerts = 0, framePrims = 0;
+
+// Solar system: star at centre, planets orbit it
+const STAR = {
+  radius: 38,
+  color:  "#fde68a",
+  glow:   "#fbbf24",
+};
+
+const PLANETS = [
+  // [APPLICATION] orbit radius, speed multiplier, planet size, colour, moons
+  { orbitR: 110, speed: 1.8,  r: 14, color: "#60a5fa", moons: 1 },
+  { orbitR: 175, speed: 1.1,  r: 20, color: "#c084fc", moons: 2 },
+  { orbitR: 250, speed: 0.65, r: 17, color: "#34d399", moons: 0 },
+];
+
+// Spinning prism (triangular cross-section rendered as a 2-D pseudo-3-D shape)
+const PRISM = {
+  cx: -220,   // world-space centre offset from canvas centre
+  cy: 140,
+  size: 55,
+  rotation: 0,
+  color: "#f87171",
+};
+
+// Snowflake (fractal, drawn recursively)
+const SNOWFLAKE = {
+  cx: 210,
+  cy: 145,
+  depth: 4,
+  armLen: 60,
+  rotation: 0,
+};
+
+
+/* ================================================================
+   UTILITY — 2-D matrix helpers
+   (Represent the GEOMETRY STAGE: object-space → screen-space)
+================================================================ */
+
+/**
+ * [GEOMETRY STAGE] Build a 2-D affine transform matrix:
+ *   [ cos(r)*s  -sin(r)*s  tx ]
+ *   [ sin(r)*s   cos(r)*s  ty ]
+ *   [    0          0       1 ]
+ * Canvas ctx.setTransform() accepts (a,b,c,d,e,f) directly.
+ */
+function makeMatrix(tx, ty, r, sx, sy) {
+  const cos = Math.cos(r), sin = Math.sin(r);
+  return {
+    a:  cos * sx,  b: sin * sx,
+    c: -sin * sy,  d: cos * sy,
+    e: tx,         f: ty,
+  };
+}
+
+/** [GEOMETRY STAGE] Apply matrix to ctx (equivalent to vertex transform on GPU). */
+function applyMatrix(m) {
+  ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+}
+
+/** Reset to identity (screen space). */
+function resetTransform() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+/**
+ * [GEOMETRY STAGE] Transform a single 2-D point through a matrix.
+ * Used to project object-space vertices into screen space for
+ * wireframe / normal overlays.
+ */
+function transformPoint(m, x, y) {
+  return {
+    x: m.a * x + m.c * y + m.e,
+    y: m.b * x + m.d * y + m.f,
+  };
+}
+
+
+/* ================================================================
+   DRAW HELPERS — low-level rasterization wrappers
+================================================================ */
+
+/**
+ * [RASTERIZATION] Draw a filled + stroked circle.
+ * The Canvas API rasterizes the arc primitive into pixels here.
+ */
+function drawCircle(x, y, r, fill, stroke, strokeW = 1) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth   = strokeW;
+    ctx.stroke();
+  }
+  frameVerts += 32;   // approximate vertex count for a circle tessellation
+  framePrims += 16;
+  frameDrawCalls++;
+}
+
+/**
+ * [RASTERIZATION] Draw a glow effect using radial gradient then fill.
+ * Demonstrates alpha blending during rasterization.
+ */
+function drawGlow(x, y, r, color) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0,   color + "cc");
+  g.addColorStop(0.5, color + "44");
+  g.addColorStop(1,   color + "00");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  frameDrawCalls++;
+}
+
+/**
+ * [RASTERIZATION] Stroke a line in screen space.
+ * Demonstrates rasterization of line primitives (Bresenham-like).
+ */
+function drawLine(x1, y1, x2, y2, color, w = 1, dash = []) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = w;
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+  frameVerts += 2;
+  framePrims++;
+  frameDrawCalls++;
+}
+
+/**
+ * [GEOMETRY + RASTERIZATION] Draw a regular polygon centred at origin
+ * using the current canvas transform. Vertices are computed in object
+ * space, then Canvas transforms them to screen space (geometry), then
+ * fills/strokes them (rasterization).
+ */
+function drawPolygon(sides, radius, fill, stroke, strokeW = 1.5) {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i++) {
+    const angle = (i / sides) * Math.PI * 2 - Math.PI / 2;
+    const px = Math.cos(angle) * radius;
+    const py = Math.sin(angle) * radius;
+    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  if (fill)   { ctx.fillStyle   = fill;    ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = strokeW; ctx.stroke(); }
+  frameVerts += sides;
+  framePrims += sides - 2;   // triangle fan decomposition
+  frameDrawCalls++;
+}
+
+
+/* ================================================================
+   OBJECT 1 — SOLAR SYSTEM
+   Demonstrates: orbital transforms, hierarchical scene graph
+   Application: time-based orbit angles
+   Geometry:    rotation matrices for orbit & planet spin
+   Rasterization: filled circles, glows, orbit rings
+================================================================ */
+
+function drawSolarSystem(cx, cy) {
+  const speedFactor = slSpeed.value / 100;   // [APPLICATION] user-controlled speed
+
+  // ── Draw orbit rings ───────────────────────────────────────
+  // [RASTERIZATION] Dashed ellipses showing orbital paths
+  PLANETS.forEach(p => {
+    ctx.save();
+    resetTransform();
+    ctx.strokeStyle = "rgba(148,163,184,0.18)";
+    ctx.lineWidth   = 1;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, p.orbitR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    frameDrawCalls++;
+  });
+
+  // ── Draw star ─────────────────────────────────────────────
+  // [RASTERIZATION] Glow + filled circle
+  drawGlow(cx, cy, STAR.radius * 2.8, STAR.glow);
+  resetTransform();
+  drawCircle(cx, cy, STAR.radius, STAR.color, "#fff", 1.5);
+
+  // Animated surface shimmer on star
+  // [APPLICATION] pulse based on time
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+  drawCircle(cx, cy, STAR.radius * (0.6 + 0.1 * pulse),
+             `rgba(255,255,200,${0.15 + 0.1 * pulse})`, null);
+
+  // ── Draw planets ──────────────────────────────────────────
+  PLANETS.forEach((p, i) => {
+    // [APPLICATION STAGE] Compute orbit angle from time + per-planet speed
+    const orbitAngle = t * p.speed * speedFactor + i * 2.1;
+
+    // [GEOMETRY STAGE] Compute planet world-space position from polar coords
+    // (equivalent to a rotation matrix applied to the orbit radius vector)
+    const px = cx + Math.cos(orbitAngle) * p.orbitR;
+    const py = cy + Math.sin(orbitAngle) * p.orbitR;
+
+    // Glow
+    drawGlow(px, py, p.r * 2.2, p.color);
+
+    // [RASTERIZATION] Planet body
+    drawCircle(px, py, p.r, p.color, "rgba(255,255,255,0.25)", 1.2);
+
+    // Highlight spot (fake shading — rasterization step)
+    drawCircle(px - p.r * 0.3, py - p.r * 0.3,
+               p.r * 0.35, "rgba(255,255,255,0.25)", null);
+
+    // ── Moons ────────────────────────────────────────────────
+    for (let m = 0; m < p.moons; m++) {
+      // [APPLICATION] moon orbit angle (faster, offset per moon)
+      const moonAngle = t * 3.5 * speedFactor + m * Math.PI;
+      const moonR = p.r + 16 + m * 10;
+
+      // [GEOMETRY] moon position relative to planet
+      const mx = px + Math.cos(moonAngle) * moonR;
+      const my = py + Math.sin(moonAngle) * moonR;
+
+      // Moon orbit ring
+      ctx.save();
+      resetTransform();
+      ctx.strokeStyle = "rgba(148,163,184,0.12)";
+      ctx.lineWidth   = 0.8;
+      ctx.beginPath();
+      ctx.arc(px, py, moonR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // [RASTERIZATION] Moon body
+      drawCircle(mx, my, 5, "#94a3b8", "rgba(255,255,255,0.2)", 0.8);
+    }
+
+    // ── Wireframe & normal overlays ───────────────────────────
+    if (cbWire.checked) {
+      // [GEOMETRY] Draw circle outline to show geometric primitive boundary
+      ctx.save();
+      resetTransform();
+      ctx.strokeStyle = "#00ff88";
+      ctx.lineWidth   = 1;
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath();
+      ctx.arc(px, py, p.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    if (cbNorm.checked) {
+      // [GEOMETRY] Draw outward normal from planet surface toward star
+      // Normals are used in lighting calculations (geometry stage)
+      const dx = cx - px, dy = cy - py;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = (dx / len) * p.r;
+      const ny = (dy / len) * p.r;
+      drawLine(px, py, px + nx, py + ny, "#ff6600", 1.5);
+      // Arrow tip
+      ctx.save();
+      resetTransform();
+      ctx.fillStyle = "#ff6600";
+      ctx.beginPath();
+      ctx.arc(px + nx, py + ny, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  });
+}
+
+
+/* ================================================================
+   OBJECT 2 — SPINNING PRISM
+   Demonstrates: object-to-world transform, pseudo-3-D projection
+   Application: rotation animation over time
+   Geometry:    setTransform matrix, vertex computation in object space
+   Rasterization: filled polygon, edge highlights
+================================================================ */
+
+function drawPrism(cx, cy) {
+  // [APPLICATION STAGE] Update rotation from time
+  PRISM.rotation = t * 0.9;
+
+  const userRot   = (slRot.value   * Math.PI) / 180;
+  const userScale = slScale.value  / 100;
+  const userTx    = Number(slTx.value);
+  const userTy    = Number(slTy.value);
+
+  // ── "Front" face (hexagon) ────────────────────────────────
+  // [GEOMETRY STAGE] Build world transform: object centre + user offsets + rotation + scale
+  const worldX = cx + PRISM.cx + userTx;
+  const worldY = cy + PRISM.cy + userTy;
+  const rot    = PRISM.rotation + userRot;
+  const scale  = userScale;
+
+  const M = makeMatrix(worldX, worldY, rot, scale, scale);
+
+  // [GEOMETRY STAGE] Apply transform — all subsequent draws are in object space
+  ctx.save();
+  applyMatrix(M);
+
+  // [RASTERIZATION] Fill hexagonal face
+  drawPolygon(6, PRISM.size, "#f87171", null);
+
+  // Inner highlight ring (rasterization, blending)
+  drawPolygon(6, PRISM.size * 0.65, "rgba(255,180,180,0.25)", null);
+
+  // Edge lines
+  for (let i = 0; i < 6; i++) {
+    const a1 = (i     / 6) * Math.PI * 2 - Math.PI / 2;
+    const a2 = ((i+1) / 6) * Math.PI * 2 - Math.PI / 2;
+    const x1 = Math.cos(a1) * PRISM.size, y1 = Math.sin(a1) * PRISM.size;
+    const x2 = Math.cos(a2) * PRISM.size, y2 = Math.sin(a2) * PRISM.size;
+
+    // [RASTERIZATION] Edge stroke
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth   = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Pseudo depth: diagonal "back edge" lines (fake 3-D)
+    // [GEOMETRY] offset in Y to fake a 3-D extrusion perspective
+    const depth = 18;
+    ctx.strokeStyle = "rgba(200,80,80,0.35)";
+    ctx.lineWidth   = 1;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 * 0.7 + depth * 0.4, y1 * 0.7 + depth);
+    ctx.stroke();
+    frameDrawCalls++;
+  }
+
+  ctx.restore();  // [GEOMETRY] restore identity transform
+
+  // ── Wireframe overlay (object-space vertices in screen space) ──
+  if (cbWire.checked) {
+    // [GEOMETRY] Project each vertex through our matrix, draw in screen space
+    ctx.save();
+    resetTransform();
+    ctx.strokeStyle = "#00ff88";
+    ctx.lineWidth   = 0.8;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+      const ox = Math.cos(a) * PRISM.size;
+      const oy = Math.sin(a) * PRISM.size;
+      // [GEOMETRY] manual matrix multiply for vertex projection
+      const sp = transformPoint(M, ox, oy);
+      i === 0 ? ctx.moveTo(sp.x, sp.y) : ctx.lineTo(sp.x, sp.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  if (cbNorm.checked) {
+    // [GEOMETRY] Surface normal (perpendicular to face, pointing outward)
+    // For a flat hexagon facing the viewer, normal is +Z (shown as upward arrow)
+    const center = transformPoint(M, 0, 0);
+    const tip    = transformPoint(M, 0, -PRISM.size * 1.3);
+    drawLine(center.x, center.y, tip.x, tip.y, "#ff6600", 1.5);
+    ctx.save();
+    resetTransform();
+    ctx.fillStyle = "#ff6600";
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+
+/* ================================================================
+   OBJECT 3 — FRACTAL SNOWFLAKE
+   Demonstrates: recursive geometry generation, path rasterization
+   Application: manage recursion depth & animation state
+   Geometry:    recursive rotate + translate for each arm
+   Rasterization: multi-pass stroke, anti-aliasing visible on diagonals
+================================================================ */
+
+/**
+ * [GEOMETRY STAGE] Recursively build Koch snowflake arm.
+ * Each recursion applies a rotation + scale transform to sub-arms.
+ * This mirrors how a geometry shader might generate fractal detail.
+ */
+function drawSnowflakeArm(len, depth) {
+  if (depth === 0 || len < 1) {
+    // [RASTERIZATION] Base case: draw a line segment (rasterized as pixels)
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -len);
+    ctx.stroke();
+    frameVerts += 2; framePrims++;
+    return;
+  }
+
+  const third = len / 3;
+
+  // Draw the three sub-segments of a Koch iteration
+  // [GEOMETRY] each sub-segment is rotated & scaled relative to parent
+
+  // Segment 1: straight downward
+  ctx.save();
+  drawSnowflakeArm(third, depth - 1);
+  ctx.restore();
+
+  // Segment 2: turn 60° left, draw segment, turn back
+  ctx.save();
+  ctx.translate(0, -third);        // [GEOMETRY] move to end of segment 1
+  ctx.rotate(-Math.PI / 3);        // [GEOMETRY] rotate left 60°
+  drawSnowflakeArm(third, depth - 1);
+  ctx.restore();
+
+  // Segment 3: turn 60° right
+  ctx.save();
+  ctx.translate(0, -third);
+  ctx.rotate( Math.PI / 3);
+  drawSnowflakeArm(third, depth - 1);
+  ctx.restore();
+
+  // Segment 4: advance to end of arm
+  ctx.save();
+  ctx.translate(0, -2 * third);    // [GEOMETRY] skip the bump
+  drawSnowflakeArm(third, depth - 1);
+  ctx.restore();
+}
+
+function drawSnowflake(cx, cy) {
+  // [APPLICATION STAGE] Slowly rotate over time
+  SNOWFLAKE.rotation = t * 0.25;
+
+  const userRot   = (slRot.value   * Math.PI) / 180;
+  const userScale = slScale.value  / 100;
+  const userTx    = Number(slTx.value);
+  const userTy    = Number(slTy.value);
+
+  const worldX = cx + SNOWFLAKE.cx + userTx * 0.4;
+  const worldY = cy + SNOWFLAKE.cy + userTy * 0.4;
+
+  // [GEOMETRY STAGE] Enter snowflake object space
+  ctx.save();
+  ctx.translate(worldX, worldY);
+  ctx.rotate(SNOWFLAKE.rotation + userRot * 0.5);
+  ctx.scale(userScale, userScale);
+
+  // [RASTERIZATION] Multi-pass: glow pass (wide, transparent) then crisp pass
+  const arms = 6;
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.strokeStyle = pass === 0 ? "rgba(147,197,253,0.18)" : "#bfdbfe";
+    ctx.lineWidth   = pass === 0 ? 6 : 1.2;
+
+    for (let i = 0; i < arms; i++) {
+      // [GEOMETRY] Rotate each arm equally around centre
+      ctx.save();
+      ctx.rotate((i / arms) * Math.PI * 2);
+      drawSnowflakeArm(SNOWFLAKE.armLen, SNOWFLAKE.depth);
+      ctx.restore();
+    }
+  }
+
+  // Centre dot
+  // [RASTERIZATION] Small filled circle at origin
+  ctx.fillStyle = "#e0f2fe";
+  ctx.beginPath();
+  ctx.arc(0, 0, 4, 0, Math.PI * 2);
+  ctx.fill();
+  frameDrawCalls++;
+
+  ctx.restore();   // [GEOMETRY] leave snowflake object space
+}
+
+
+/* ================================================================
+   PIXEL GRID OVERLAY
+   Visualises the RASTERIZATION stage: shows how the canvas image
+   is composed of discrete coloured pixels.
+================================================================ */
+
+function drawPixelGrid() {
+  if (!cbPixels.checked) return;
+
+  // Sample a small region bottom-right
+  const gx = canvas.width  - 130;
+  const gy = canvas.height - 130;
+  const gw = 120, gh = 120;
+  const cellSize = 12;
+  const cols = Math.floor(gw / cellSize);
+  const rows = Math.floor(gh / cellSize);
+
+  // Read actual pixel data from the canvas (post-rasterization)
+  // [RASTERIZATION] imageData is the raw pixel buffer produced by rasterization
+  const imgData = ctx.getImageData(gx, gy, gw, gh);
+
+  resetTransform();
+
+  // Background panel
+  ctx.fillStyle = "rgba(0,0,0,0.75)";
+  ctx.fillRect(gx - 2, gy - 18, gw + 4, gh + 20);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "9px monospace";
+  ctx.fillText("Pixel buffer (rasterized)", gx, gy - 5);
+
+  // Draw each sampled pixel as a magnified coloured square
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      // [RASTERIZATION] read RGBA from the framebuffer
+      const sx = col * cellSize;
+      const sy = row * cellSize;
+      const idx = (sy * gw + sx) * 4;
+      const r = imgData.data[idx];
+      const g = imgData.data[idx + 1];
+      const b = imgData.data[idx + 2];
+      const a = imgData.data[idx + 3] / 255;
+
+      ctx.fillStyle = `rgba(${r},${g},${b},${Math.max(a, 0.08)})`;
+      ctx.fillRect(gx + col * cellSize, gy + row * cellSize,
+                   cellSize - 1, cellSize - 1);
+
+      // Grid cell border
+      ctx.strokeStyle = "rgba(148,163,184,0.25)";
+      ctx.lineWidth   = 0.4;
+      ctx.strokeRect(gx + col * cellSize, gy + row * cellSize,
+                     cellSize - 1, cellSize - 1);
+    }
+  }
+  frameDrawCalls++;
+}
+
+
+/* ================================================================
+   HEADS-UP DISPLAY
+   Shows pipeline stage labels over the canvas objects.
+================================================================ */
+
+function drawHUD(cx, cy) {
+  resetTransform();
+  ctx.font = "bold 9px monospace";
+  ctx.textBaseline = "middle";
+
+  const labels = [
+    // [x, y, text, bg colour, text colour]
+    [cx,            cy - 30,   "① APPLICATION — scene graph, orbit angles", "#1d4ed8cc", "#93c5fd"],
+    [cx + PRISM.cx, cy + PRISM.cy - 80, "② GEOMETRY — matrix transform, projection", "#065f46cc", "#6ee7b7"],
+    [cx + SNOWFLAKE.cx, cy + SNOWFLAKE.cy - 85, "③ RASTERIZATION — path fill, anti-alias", "#7c2d12cc", "#fca5a5"],
+  ];
+
+  labels.forEach(([lx, ly, text, bg, fg]) => {
+    const pad = 5;
+    const w = ctx.measureText(text).width + pad * 2;
+    ctx.fillStyle = bg;
+    roundRect(ctx, lx - w / 2, ly - 9, w, 18, 3);
+    ctx.fill();
+    ctx.fillStyle = fg;
+    ctx.fillText(text, lx - w / 2 + pad, ly);
+  });
+}
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+
+
+/* ================================================================
+   BACKGROUND STARFIELD
+   [APPLICATION] Pre-generate random star positions once.
+   [RASTERIZATION] Draw as tiny filled circles each frame.
+================================================================ */
+
+const STARS = [];
+(function initStars() {
+  // [APPLICATION STAGE] initialise scene assets (like loading geometry)
+  for (let i = 0; i < 120; i++) {
+    STARS.push({
+      x:    Math.random(),
+      y:    Math.random(),
+      r:    Math.random() * 1.2 + 0.3,
+      a:    Math.random() * 0.6 + 0.2,
+      blink: Math.random() * Math.PI * 2,
+    });
+  }
+})();
+
+function drawStarfield(W, H) {
+  // [RASTERIZATION] Fill tiny circles for background stars
+  STARS.forEach(s => {
+    const alpha = s.a * (0.6 + 0.4 * Math.sin(t * 1.2 + s.blink));
+    ctx.fillStyle = `rgba(226,232,240,${alpha.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  frameDrawCalls++;
+}
+
+
+/* ================================================================
+   MAIN RENDER LOOP
+================================================================ */
+
+function render(now) {
+  requestAnimationFrame(render);   // schedule next frame
+
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  // [APPLICATION STAGE] — advance simulation time
+  if (cbAnim.checked) t += dt;
+
+  // FPS smoothing
+  fpsSmooth = fpsSmooth * 0.9 + (1 / (dt || 0.016)) * 0.1;
+
+  // Reset per-frame stats
+  frameDrawCalls = 0; frameVerts = 0; framePrims = 0;
+
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2;
+
+  // ── Clear framebuffer ─────────────────────────────────────
+  // [RASTERIZATION] Clear the pixel buffer to background colour
+  resetTransform();
+  ctx.fillStyle = "#07090f";
+  ctx.fillRect(0, 0, W, H);
+
+  // ── Draw starfield ────────────────────────────────────────
+  resetTransform();
+  drawStarfield(W, H);
+
+  // ── OBJECT 1: Solar system ────────────────────────────────
+  drawSolarSystem(cx, cy);
+
+  // ── OBJECT 2: Prism ───────────────────────────────────────
+  drawPrism(cx, cy);
+
+  // ── OBJECT 3: Snowflake ───────────────────────────────────
+  resetTransform();
+  drawSnowflake(cx, cy);
+
+  // ── Pixel grid rasterization visualiser ──────────────────
+  drawPixelGrid();
+
+  // ── HUD labels ────────────────────────────────────────────
+  drawHUD(cx, cy);
+
+  // ── Update stats panel ────────────────────────────────────
+  // [APPLICATION STAGE] post-frame stats update
+  document.getElementById("st-fps").textContent   = Math.round(fpsSmooth);
+  document.getElementById("st-verts").textContent = frameVerts;
+  document.getElementById("st-prims").textContent = framePrims;
+  document.getElementById("st-draws").textContent = frameDrawCalls;
+}
+
+requestAnimationFrame(t0 => { lastTime = t0; requestAnimationFrame(render); });
+</script>
+</body>
+</html>
